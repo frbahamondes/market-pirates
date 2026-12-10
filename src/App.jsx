@@ -77,6 +77,7 @@ export default function App() {
         </div>
       </header>
 
+      <div className="top">
       <section className="hero">
         <p className="kicker">Collaborative Market Intelligence · Santiago</p>
         <p className="tagline">Hunt. Capture. Discover.</p>
@@ -114,6 +115,7 @@ export default function App() {
           {loading && <div className="map-loading">Cargando hallazgos…</div>}
         </div>
       </section>
+      </div>
 
       <section className="how">
         <h2>Cómo funciona</h2>
