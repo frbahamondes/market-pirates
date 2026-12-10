@@ -136,3 +136,4 @@ h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; letter-sp
 .photo { border-radius: 16px; }
 .field input, .field select, .field textarea { border-radius: 12px; }
 @media (min-width: 700px) { .sheet { border-radius: 22px; border: 0; } }
+.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(.55) brightness(.85) contrast(1.05); }
