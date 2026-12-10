@@ -20,7 +20,7 @@ Construido en **Supabase Builder Day Santiago** (hackathon de 80 minutos).
 - **Supabase Realtime**: los nuevos hallazgos de otras personas aparecen en vivo en el mapa.
 
 ## Stack
-React + Vite (JavaScript), CSS propio, Leaflet + OpenStreetMap (tiles CARTO dark), `@supabase/supabase-js`, API de geolocalización del navegador. Deploy en Vercel.
+React + Vite (JavaScript), CSS propio, Leaflet + OpenStreetMap (tiles estándar con filtro oscuro), `@supabase/supabase-js`, API de geolocalización del navegador. Deploy en Vercel.
 
 ## Correr localmente
 ```bash

@@ -138,3 +138,4 @@ section h2 { font-size: clamp(1.6rem, 5vw, 2.4rem); text-transform: uppercase; }
   .map-section { padding: 16px 0 0; position: sticky; top: 76px; }
   .main-map { height: calc(100vh - 160px); max-height: 640px; min-height: 420px; }
 }
+.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(.55) brightness(.85) contrast(1.05); }

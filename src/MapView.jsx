@@ -30,9 +30,9 @@ export default function MapView({ findings = [], onPick, picked, highlightId, cl
       picked ? [picked.lat, picked.lng] : SANTIAGO,
       zoom,
     )
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; CARTO',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map.current)
     layer.current = L.layerGroup().addTo(map.current)
     setTimeout(() => map.current && map.current.invalidateSize(), 200)
