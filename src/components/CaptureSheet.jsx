@@ -1,12 +1,24 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import MapView from './MapView.jsx'
-import { supabase, BUCKET } from './supabase.js'
-import { compressImage } from './image.js'
+import { compressImage } from '../lib/image.js'
+import { findingsApi, friendlyError } from '../lib/api.js'
 
-const AD_TYPES = ['Valla publicitaria', 'Paradero', 'Pantalla digital', 'Metro', 'Mural', 'Punto de venta', 'Vehículo', 'Otro']
-const INDUSTRIES = ['Retail', 'Bebidas', 'Alimentos', 'Banca', 'Telecomunicaciones', 'Entretenimiento', 'Tecnología', 'Automotriz', 'Otro']
+export const AD_TYPES = ['Valla publicitaria', 'Paradero', 'Pantalla digital', 'Metro', 'Mural', 'Punto de venta', 'Vehículo', 'Otro']
+export const INDUSTRIES = ['Retail', 'Bebidas', 'Alimentos', 'Banca', 'Telecomunicaciones', 'Entretenimiento', 'Tecnología', 'Automotriz', 'Otro']
+const DRAFT_KEY = 'mp_capture_draft'
 
-export default function CaptureSheet({ onClose, onSaved }) {
+// Guarda el borrador (incluida la foto comprimida) para no perderlo al iniciar sesión.
+async function saveDraft(d, blob) {
+  let photo = null
+  if (blob) photo = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob) })
+  try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, photo })) } catch { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d)) }
+}
+function loadDraft() {
+  try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null') } catch { return null }
+}
+async function dataUrlToBlob(u) { return (await fetch(u)).blob() }
+
+export default function CaptureSheet({ user, rules, onClose, onSaved, onNeedAuth }) {
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState('')
   const [brand, setBrand] = useState('')
@@ -20,7 +32,17 @@ export default function CaptureSheet({ onClose, onSaved }) {
   const [status, setStatus] = useState('')
   const [err, setErr] = useState('')
 
-  const points = 10 + (file ? 5 : 0) + (source === 'gps' ? 5 : 0)
+  useEffect(() => {
+    const d = loadDraft()
+    if (!d) return
+    setBrand(d.brand || ''); setAdType(d.adType || ''); setIndustry(d.industry || ''); setNotes(d.notes || '')
+    if (d.loc) { setLoc(d.loc); setSource(d.source || 'manual') }
+    if (d.photo) dataUrlToBlob(d.photo).then((b) => { setFile(b); setPreview(URL.createObjectURL(b)) })
+  }, [])
+
+  const base = rules?.finding_base ?? 100
+  const opt = rules?.optional_field ?? 20
+  const points = base + (file ? opt : 0) + (industry ? opt : 0) + (notes.trim() ? opt : 0)
 
   const onFile = async (e) => {
     const f = e.target.files?.[0]
@@ -36,10 +58,7 @@ export default function CaptureSheet({ onClose, onSaved }) {
   }
 
   const getGps = () => {
-    if (!navigator.geolocation) {
-      setGpsMsg('Tu navegador no permite GPS. Elige el punto en el mapa.')
-      return
-    }
+    if (!navigator.geolocation) return setGpsMsg('Tu navegador no permite GPS. Toca el mapa.')
     setGpsMsg('Buscando tu ubicación…')
     navigator.geolocation.getCurrentPosition(
       (p) => {
@@ -63,19 +82,19 @@ export default function CaptureSheet({ onClose, onSaved }) {
     setErr('')
     if (!brand.trim() || !adType) return setErr('Indica la marca y el formato publicitario.')
     if (!loc) return setErr('Agrega la ubicación: usa el GPS o toca el mapa.')
-    if (!supabase) return setErr('Supabase no está configurado.')
+    if (!user) {
+      await saveDraft({ brand, adType, industry, notes, loc, source }, file)
+      return onNeedAuth()
+    }
     setBusy(true)
     try {
       let image_url = null
       if (file) {
         setStatus('Subiendo foto…')
-        const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.jpg`
-        const up = await withRetry(() => supabase.storage.from(BUCKET).upload(path, file, { contentType: 'image/jpeg', upsert: false }))
-        if (up.error) throw up.error
-        image_url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+        image_url = await findingsApi.uploadPhoto(file)
       }
       setStatus('Guardando hallazgo…')
-      const row = {
+      const row = await findingsApi.create({
         brand: brand.trim().slice(0, 80),
         ad_type: adType,
         latitude: loc.lat,
@@ -84,15 +103,12 @@ export default function CaptureSheet({ onClose, onSaved }) {
         location_source: source,
         industry: industry || null,
         notes: notes.trim().slice(0, 280) || null,
-        points,
-        is_demo: false,
-      }
-      const res = await withRetry(() => supabase.from('findings').insert(row).select().single())
-      if (res.error) throw res.error
-      onSaved(res.data)
+      })
+      sessionStorage.removeItem(DRAFT_KEY)
+      onSaved(row)
     } catch (e2) {
       console.error(e2)
-      setErr('No se pudo guardar (¿conexión inestable?). Tus datos siguen aquí: vuelve a intentar.')
+      setErr('No se pudo guardar: ' + friendlyError(e2) + ' Tus datos siguen aquí.')
     } finally {
       setBusy(false)
       setStatus('')
@@ -108,12 +124,12 @@ export default function CaptureSheet({ onClose, onSaved }) {
         </div>
 
         <label className={`photo ${preview ? 'has' : ''}`}>
-          {preview ? <img src={preview} alt="Vista previa" /> : <span>📷 Tomar foto o subir imagen</span>}
+          {preview ? <img src={preview} alt="Vista previa" /> : <span>📷 Tomar foto o subir imagen <small>+{opt} pts</small></span>}
           <input type="file" accept="image/*" capture="environment" onChange={onFile} />
         </label>
 
         <div className="field">
-          <span>Ubicación</span>
+          <span>Ubicación *</span>
           <div className="row">
             <button type="button" className="btn btn-small" onClick={getGps}>📍 Usar mi GPS</button>
             <small>{gpsMsg || 'o toca el mapa para marcar'}</small>
@@ -136,7 +152,7 @@ export default function CaptureSheet({ onClose, onSaved }) {
         </div>
 
         <label className="field">
-          <span>Industria</span>
+          <span>Industria <em>+{opt} pts</em></span>
           <select value={industry} onChange={(e) => setIndustry(e.target.value)}>
             <option value="">Selecciona (opcional)</option>
             {INDUSTRIES.map((i) => <option key={i}>{i}</option>)}
@@ -144,32 +160,16 @@ export default function CaptureSheet({ onClose, onSaved }) {
         </label>
 
         <label className="field">
-          <span>Notas</span>
+          <span>Notas <em>+{opt} pts</em></span>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={280} rows={2} placeholder="Mensaje, promoción, contexto…" />
         </label>
 
         {err && <div className="alert">{err}</div>}
 
         <button className="btn btn-primary block" disabled={busy}>
-          {busy ? status || 'Guardando…' : `Guardar hallazgo · +${points} pts`}
+          {busy ? status || 'Guardando…' : user ? `Guardar hallazgo · +${points} pts` : `Entrar y guardar · +${points} pts`}
         </button>
       </form>
     </div>
   )
-}
-
-async function withRetry(fn, tries = 3) {
-  let last
-  for (let i = 0; i < tries; i++) {
-    try {
-      const r = await fn()
-      if (!r.error) return r
-      last = r
-      if (r.error?.status && r.error.status < 500 && r.error.status !== 408) return r
-    } catch (e) {
-      last = { error: e }
-    }
-    await new Promise((res) => setTimeout(res, 800 * (i + 1)))
-  }
-  return last
 }

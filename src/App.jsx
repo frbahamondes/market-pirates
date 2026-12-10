@@ -1,38 +1,73 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import MapView from './MapView.jsx'
-import CaptureSheet from './CaptureSheet.jsx'
-import { supabase } from './supabase.js'
+import { useCallback, useEffect, useState } from 'react'
+import { supabase } from './lib/supabase.js'
+import { useAuth } from './lib/useAuth.js'
+import { findingsApi, pointsApi, rewardsApi, missionsApi } from './lib/api.js'
+import CaptureSheet from './components/CaptureSheet.jsx'
+import AuthSheet from './components/AuthSheet.jsx'
+import { CamIcon, Icons, fmt } from './components/ui.jsx'
+import ExploreView from './views/ExploreView.jsx'
+import MissionsView from './views/MissionsView.jsx'
+import TreasureView from './views/TreasureView.jsx'
+import PirateView from './views/PirateView.jsx'
 
-const LS_POINTS = 'mp_points'
+const TABS = [
+  { id: 'explore', label: 'Explorar' },
+  { id: 'missions', label: 'Misiones' },
+  { id: 'capture', label: 'Capturar' },
+  { id: 'treasure', label: 'Tesoro' },
+  { id: 'pirate', label: 'Mi Pirata' },
+]
+const tabFromHash = () => {
+  const h = window.location.hash.replace('#/', '').replace('#', '')
+  return TABS.some((t) => t.id === h && h !== 'capture') ? h : 'explore'
+}
 
 export default function App() {
+  const { user, profile, balance, refresh } = useAuth()
+  const [tab, setTab] = useState(tabFromHash)
   const [findings, setFindings] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [open, setOpen] = useState(false)
+  const [rules, setRules] = useState(null)
+  const [rewards, setRewards] = useState([])
+  const [missions, setMissions] = useState([])
+  const [unlocks, setUnlocks] = useState([])
+  const [tx, setTx] = useState([])
+  const [captureOpen, setCaptureOpen] = useState(false)
+  const [auth, setAuth] = useState(null) // { reason, then }
   const [highlightId, setHighlightId] = useState(null)
-  const [myPoints, setMyPoints] = useState(() => Number(localStorage.getItem(LS_POINTS) || 0))
-  const [toast, setToast] = useState('')
+  const [celebration, setCelebration] = useState(null)
+  const [version, setVersion] = useState(0)
 
-  const load = useCallback(async () => {
-    if (!supabase) {
-      setError('Falta configurar Supabase (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).')
-      setLoading(false)
-      return
-    }
-    const { data, error } = await supabase.from('findings').select('*').order('created_at', { ascending: false }).limit(500)
-    if (error) setError('No pudimos cargar los hallazgos. Revisa tu conexión y reintenta.')
-    else {
-      setFindings(data)
+  const go = (id) => {
+    if (id === 'capture') return setCaptureOpen(true)
+    setTab(id)
+    window.location.hash = '/' + id
+    window.scrollTo({ top: 0 })
+  }
+  useEffect(() => {
+    const h = () => setTab(tabFromHash())
+    window.addEventListener('hashchange', h)
+    return () => window.removeEventListener('hashchange', h)
+  }, [])
+
+  const loadFindings = useCallback(async () => {
+    if (!supabase) { setError('Falta configurar Supabase.'); setLoading(false); return }
+    try {
+      setFindings(await findingsApi.list())
       setError('')
+    } catch {
+      setError('No pudimos cargar los hallazgos. Revisa tu conexión.')
     }
     setLoading(false)
   }, [])
 
   useEffect(() => {
-    load()
+    loadFindings()
     if (!supabase) return
-    // Supabase Realtime: los hallazgos de otros piratas aparecen en vivo
+    pointsApi.rules().then(setRules).catch(() => {})
+    rewardsApi.list().then(setRewards).catch(() => {})
+    missionsApi.list().then(setMissions).catch(() => {})
     const ch = supabase
       .channel('findings-live')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'findings' }, (p) => {
@@ -40,161 +75,105 @@ export default function App() {
       })
       .subscribe()
     return () => supabase.removeChannel(ch)
-  }, [load])
+  }, [loadFindings])
 
-  const onSaved = (f) => {
-    setFindings((prev) => (prev.some((x) => x.id === f.id) ? prev : [f, ...prev]))
-    setHighlightId(f.id)
-    const total = myPoints + f.points
-    setMyPoints(total)
-    localStorage.setItem(LS_POINTS, String(total))
-    setOpen(false)
-    setToast(`¡Botín capturado! +${f.points} pts`)
-    setTimeout(() => setToast(''), 3500)
-    document.getElementById('mapa')?.scrollIntoView({ behavior: 'smooth' })
+  const loadPersonal = useCallback(async () => {
+    if (!user) { setUnlocks([]); setTx([]); return }
+    const [u, t] = await Promise.all([rewardsApi.unlocks(), pointsApi.history()]).catch(() => [[], []])
+    setUnlocks(u); setTx(t)
+  }, [user])
+  useEffect(() => { loadPersonal() }, [loadPersonal])
+
+  const onChanged = async () => {
+    await Promise.all([refresh(), loadPersonal()])
+    setVersion((v) => v + 1)
   }
 
-  const stats = useMemo(() => {
-    const brands = {}
-    const types = {}
-    findings.forEach((f) => {
-      brands[f.brand] = (brands[f.brand] || 0) + 1
-      types[f.ad_type] = (types[f.ad_type] || 0) + 1
-    })
-    const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 5)
-    return { total: findings.length, brands: Object.keys(brands).length, topBrands: top(brands), topTypes: top(types) }
-  }, [findings])
+  const celebrate = (title, pts) => {
+    setCelebration({ title, pts })
+    setTimeout(() => setCelebration(null), 3200)
+  }
 
-  const real = findings.filter((f) => !f.is_demo).length
+  const requireAuth = (reason, then) => setAuth({ reason, then })
+
+  const onSaved = async (f) => {
+    setFindings((prev) => (prev.some((x) => x.id === f.id) ? prev : [f, ...prev]))
+    setCaptureOpen(false)
+    setHighlightId(f.id)
+    await onChanged()
+    celebrate('¡Botín capturado!', f.points)
+    go('explore')
+    setTimeout(() => document.getElementById('mapa')?.scrollIntoView({ behavior: 'smooth' }), 300)
+  }
+
+  const common = { user, requireAuth: (r) => requireAuth(r), onCapture: () => setCaptureOpen(true), go, version }
 
   return (
     <div className="app">
       <header className="topbar">
-        <a href="#" className="logo" aria-label="Market Pirates">
-          <span className="logo-mark">MP</span>
-          <span className="logo-word">MARKET<b>PIRATES</b></span>
+        <a href="#/explore" className="logo" aria-label="Market Pirates" onClick={(e) => { e.preventDefault(); go('explore') }}>
+          <img src="/brand/logo-dark-bg.webp" alt="Market Pirates" className="logo-full" width="168" height="32" />
         </a>
-        <div className="loot" title="Tus puntos (guardados en este dispositivo)">
-          <strong>{myPoints}</strong> pts
-        </div>
+        <nav className="desk-nav">
+          {TABS.filter((t) => t.id !== 'capture').map((t) => (
+            <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => go(t.id)}>{t.label}</button>
+          ))}
+          <button className="btn btn-primary btn-small" onClick={() => setCaptureOpen(true)}><CamIcon size={18} /> Capturar</button>
+        </nav>
+        {user ? (
+          <button className="loot" onClick={() => go('pirate')} title="Tu saldo">
+            <strong>{fmt(balance)}</strong> pts
+          </button>
+        ) : (
+          <button className="loot" onClick={() => requireAuth()}>Entrar</button>
+        )}
       </header>
 
-      <div className="top">
-        <section className="hero">
-          <p className="tagline">Hunt. Capture. Discover.</p>
-          <h1>
-            El mundo es tu mapa. <span>La información es tu tesoro.</span>
-          </h1>
-          <p className="lead">
-            Explora la ciudad, captura publicidad y transforma tus descubrimientos en inteligencia de mercado colectiva.
-          </p>
-          <button className="btn btn-primary hero-btn" onClick={() => setOpen(true)}>
-            <CamIcon /> Capturar hallazgo
-          </button>
-        </section>
+      <main>
+        {tab === 'explore' && <ExploreView findings={findings} loading={loading} error={error} reload={loadFindings} highlightId={highlightId} setHighlightId={setHighlightId} onCapture={() => setCaptureOpen(true)} go={go} />}
+        {tab === 'missions' && <MissionsView {...common} missions={missions} tx={tx} onChanged={onChanged} celebrate={celebrate} />}
+        {tab === 'treasure' && <TreasureView {...common} balance={balance} rewards={rewards} unlocks={unlocks} findings={findings} onChanged={onChanged} celebrate={celebrate} />}
+        {tab === 'pirate' && <PirateView {...common} profile={profile} balance={balance} unlocks={unlocks} rewards={rewards} />}
+      </main>
 
-        <section id="mapa" className="map-section">
-          {error && (
-            <div className="alert">
-              {error} <button onClick={load}>Reintentar</button>
-            </div>
-          )}
-          <div className="map-wrap">
-            <MapView findings={findings} highlightId={highlightId} className="main-map" />
-            {loading && <div className="map-loading">Cargando hallazgos…</div>}
-            <div className="map-badge">
-              <b>{stats.total}</b> hallazgos · <b>{stats.brands}</b> marcas
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <section className="block">
-        <h2>Cómo funciona</h2>
-        <div className="swipe">
-          <article className="scard s1"><b>01</b><h3>Hunt</h3><p>Detecta publicidad en la calle: vallas, paraderos, pantallas, metro.</p></article>
-          <article className="scard s2"><b>02</b><h3>Capture</h3><p>Foto + ubicación + marca y formato. Listo en 20 segundos.</p></article>
-          <article className="scard s3"><b>03</b><h3>Discover</h3><p>Aparece en el mapa colectivo y ganas puntos para acceder a estudios de mercado.</p></article>
-        </div>
-      </section>
-
-      <section className="block">
-        <h2>Últimos hallazgos</h2>
-        <div className="swipe">
-          {findings.slice(0, 12).map((f) => (
-            <button key={f.id} className="fcard" onClick={() => { setHighlightId(f.id); document.getElementById('mapa')?.scrollIntoView({ behavior: 'smooth' }) }}>
-              {f.image_url ? <img src={f.image_url} alt={f.brand} loading="lazy" /> : <div className="noimg">{f.brand.slice(0, 2).toUpperCase()}</div>}
-              <div className="fmeta">
-                <strong>{f.brand}</strong>
-                <span>{f.ad_type}</span>
-                <em>+{f.points} pts{f.is_demo ? ' · demo' : ''}</em>
-              </div>
+      <nav className="bottom-nav" aria-label="Navegación principal">
+        {TABS.map((t) =>
+          t.id === 'capture' ? (
+            <button key={t.id} className="nav-capture" onClick={() => setCaptureOpen(true)} aria-label="Capturar hallazgo">
+              <CamIcon size={26} />
             </button>
-          ))}
+          ) : (
+            <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => go(t.id)}>
+              {Icons[t.id]}
+              <span>{t.label}</span>
+            </button>
+          ),
+        )}
+      </nav>
+
+      {captureOpen && (
+        <CaptureSheet
+          user={user}
+          rules={rules}
+          onClose={() => setCaptureOpen(false)}
+          onSaved={onSaved}
+          onNeedAuth={() => { setCaptureOpen(false); requireAuth('Crea tu cuenta para guardar tu hallazgo y ganar puntos. Tu captura queda guardada.', 'capture') }}
+        />
+      )}
+      {auth && (
+        <AuthSheet
+          reason={auth.reason}
+          onClose={() => setAuth(null)}
+          onDone={() => { const then = auth.then; setAuth(null); if (then === 'capture') setTimeout(() => setCaptureOpen(true), 300) }}
+        />
+      )}
+      {celebration && (
+        <div className="celebrate" role="status">
+          <img src="/brand/icon-white.webp" alt="" />
+          <strong>{celebration.title}</strong>
+          {celebration.pts !== undefined && <b className={celebration.pts < 0 ? 'neg' : ''}>{celebration.pts > 0 ? '+' : ''}{fmt(celebration.pts)} pts</b>}
         </div>
-      </section>
-
-      <section className="block">
-        <h2>Inteligencia colectiva</h2>
-        <div className="swipe">
-          <div className="scard card">
-            <h3>Marcas más vistas</h3>
-            <Bars rows={stats.topBrands} />
-          </div>
-          <div className="scard card">
-            <h3>Formatos</h3>
-            <Bars rows={stats.topTypes} />
-          </div>
-          <div className="scard card points">
-            <h3>Tu botín</h3>
-            <ul>
-              <li><span>Hallazgo</span><b>+10</b></li>
-              <li><span>Con foto</span><b>+5</b></li>
-              <li><span>Con GPS</span><b>+5</b></li>
-            </ul>
-            <p className="muted">{real} capturas reales de la comunidad.</p>
-          </div>
-        </div>
-      </section>
-
-      <footer className="footer">
-        <p>Hecho en Supabase Builder Day Santiago · Supabase Database, Storage y Realtime.</p>
-        <p className="muted">Puntos guardados en tu dispositivo. Los pines blancos son datos demo.</p>
-      </footer>
-
-      <div className="bottom-bar">
-        <button className="btn btn-primary" onClick={() => setOpen(true)}>
-          <CamIcon /> Capturar hallazgo
-        </button>
-      </div>
-
-      {open && <CaptureSheet onClose={() => setOpen(false)} onSaved={onSaved} />}
-      {toast && <div className="toast">{toast}</div>}
+      )}
     </div>
-  )
-}
-
-function Bars({ rows }) {
-  const max = Math.max(1, ...rows.map((r) => r[1]))
-  if (!rows.length) return <p className="muted">Aún sin datos.</p>
-  return (
-    <ul className="bars">
-      {rows.map(([k, v]) => (
-        <li key={k}>
-          <span>{k}</span>
-          <i style={{ width: `${(v / max) * 100}%` }} />
-          <b>{v}</b>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-export function CamIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 8h4l2-3h6l2 3h4v12H3z" />
-      <circle cx="12" cy="13.5" r="3.5" />
-    </svg>
   )
 }
