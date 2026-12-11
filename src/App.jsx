@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase.js'
 import { useAuth } from './lib/useAuth.js'
 import { findingsApi, pointsApi, rewardsApi, missionsApi } from './lib/api.js'
-import CaptureSheet from './components/CaptureSheet.jsx'
+import CaptureSheet, { hasPendingDraft } from './components/CaptureSheet.jsx'
 import AuthSheet from './components/AuthSheet.jsx'
 import { CamIcon, Icons, fmt } from './components/ui.jsx'
 import ExploreView from './views/ExploreView.jsx'
@@ -84,6 +84,14 @@ export default function App() {
     setUnlocks(u); setTx(t)
   }, [user])
   useEffect(() => { loadPersonal() }, [loadPersonal])
+
+  // Si quedó un hallazgo pendiente en el dispositivo, reintenta guardarlo al tener sesión.
+  useEffect(() => {
+    if (user && session?.access_token && hasPendingDraft()) {
+      setAutoSave(true)
+      setCaptureOpen(true)
+    }
+  }, [user, session?.access_token])
 
   const onChanged = async () => {
     await Promise.all([refresh(), loadPersonal()])

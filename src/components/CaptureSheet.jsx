@@ -8,13 +8,15 @@ export const INDUSTRIES = ['Retail', 'Bebidas', 'Alimentos', 'Banca', 'Telecomun
 const DRAFT_KEY = 'mp_capture_draft'
 
 // Guarda el borrador (incluida la foto comprimida) para no perderlo al iniciar sesión.
-async function saveDraft(d, blob) {
+function unmarkPending() { const d = loadDraft(); if (d) localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, pending: false })) }
+export function hasPendingDraft() { return !!loadDraft()?.pending }
+export async function saveDraft(d, blob) {
   let photo = null
   if (blob) photo = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob) })
-  try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, photo })) } catch { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d)) }
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, photo, pending: true })) } catch { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, pending: true })) }
 }
 function loadDraft() {
-  try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null') } catch { return null }
+  try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null') } catch { return null }
 }
 async function dataUrlToBlob(u) { return (await fetch(u)).blob() }
 
@@ -100,6 +102,7 @@ export default function CaptureSheet({ user, token, rules, onClose, onSaved, onN
       return onNeedAuth()
     }
     setBusy(true)
+    await saveDraft({ brand, adType, industry, notes, loc, source }, file) // queda en el dispositivo hasta confirmar
     try {
       let image_url = null
       if (file) {
@@ -117,7 +120,7 @@ export default function CaptureSheet({ user, token, rules, onClose, onSaved, onN
         industry: industry || null,
         notes: notes.trim().slice(0, 280) || null,
       })
-      sessionStorage.removeItem(DRAFT_KEY)
+      localStorage.removeItem(DRAFT_KEY)
       onSaved(row)
     } catch (e2) {
       console.error(e2)
@@ -129,11 +132,11 @@ export default function CaptureSheet({ user, token, rules, onClose, onSaved, onN
   }
 
   return (
-    <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    <div className="sheet-backdrop" onClick={(e) => { if (e.target === e.currentTarget && !busy) { unmarkPending(); onClose() } }}>
       <form className="sheet" onSubmit={save} ref={formRef}>
         <div className="sheet-head">
           <h2>Capturar hallazgo</h2>
-          <button type="button" className="x" onClick={onClose} disabled={busy} aria-label="Cerrar">×</button>
+          <button type="button" className="x" onClick={() => { unmarkPending(); onClose() }} disabled={busy} aria-label="Cerrar">×</button>
         </div>
 
         {!user && (
