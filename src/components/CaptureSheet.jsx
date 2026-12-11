@@ -18,7 +18,7 @@ function loadDraft() {
 }
 async function dataUrlToBlob(u) { return (await fetch(u)).blob() }
 
-export default function CaptureSheet({ user, rules, onClose, onSaved, onNeedAuth, autoSave }) {
+export default function CaptureSheet({ user, token, rules, onClose, onSaved, onNeedAuth, autoSave }) {
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState('')
   const [brand, setBrand] = useState('')
@@ -46,12 +46,12 @@ export default function CaptureSheet({ user, rules, onClose, onSaved, onNeedAuth
 
   // Tras crear cuenta, guarda automáticamente el borrador.
   useEffect(() => {
-    if (autoSave && draftReady && user && !autoDone.current) {
+    if (autoSave && draftReady && user && token && !autoDone.current) {
       autoDone.current = true
       setStatus('Guardando tu hallazgo…')
       setTimeout(() => formRef.current?.requestSubmit(), 50)
     }
-  }, [autoSave, draftReady, user])
+  }, [autoSave, draftReady, user, token])
 
   const base = rules?.finding_base ?? 100
   const opt = rules?.optional_field ?? 20
@@ -104,7 +104,7 @@ export default function CaptureSheet({ user, rules, onClose, onSaved, onNeedAuth
       let image_url = null
       if (file) {
         setStatus('Subiendo foto…')
-        image_url = await findingsApi.uploadPhoto(file)
+        image_url = await findingsApi.uploadPhoto(file, token)
       }
       setStatus('Guardando hallazgo…')
       const row = await findingsApi.create({
@@ -121,7 +121,7 @@ export default function CaptureSheet({ user, rules, onClose, onSaved, onNeedAuth
       onSaved(row)
     } catch (e2) {
       console.error(e2)
-      setErr('No se pudo guardar: ' + friendlyError(e2) + ' Tus datos siguen aquí.')
+      setErr(friendlyError(e2) + ' Tus datos siguen aquí: toca Guardar para reintentar.')
     } finally {
       setBusy(false)
       setStatus('')

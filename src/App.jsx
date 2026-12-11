@@ -23,7 +23,7 @@ const tabFromHash = () => {
 }
 
 export default function App() {
-  const { user, profile, balance, refresh } = useAuth()
+  const { user, session, profile, balance, refresh } = useAuth()
   const [tab, setTab] = useState(tabFromHash)
   const [findings, setFindings] = useState([])
   const [loading, setLoading] = useState(true)
@@ -155,6 +155,7 @@ export default function App() {
       {captureOpen && (
         <CaptureSheet
           user={user}
+          token={session?.access_token}
           rules={rules}
           onClose={() => { setCaptureOpen(false); setAutoSave(false) }}
           onSaved={(f) => { setAutoSave(false); onSaved(f) }}

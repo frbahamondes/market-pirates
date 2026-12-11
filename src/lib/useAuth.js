@@ -40,7 +40,7 @@ export function useAuth() {
     refresh()
   }, [refresh])
 
-  return { user, profile, balance, ready, refresh }
+  return { user, session, profile, balance, ready, refresh }
 }
 
 export const authApi = {

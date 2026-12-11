@@ -1,5 +1,9 @@
 // Acceso a datos de Supabase: hallazgos, puntos, recompensas y misiones.
-import { supabase, BUCKET } from './supabase.js'
+import { supabase, BUCKET, SUPABASE_URL, SUPABASE_KEY } from './supabase.js'
+
+export function timeout(promise, ms, msg) {
+  return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))])
+}
 
 export async function withRetry(fn, tries = 3) {
   let last
@@ -26,13 +30,33 @@ function unwrap({ data, error }) {
 export const findingsApi = {
   list: async () => unwrap(await withRetry(() => supabase.from('findings').select('*').order('created_at', { ascending: false }).limit(1000))),
   mine: async (uid) => unwrap(await supabase.from('findings').select('*').eq('user_id', uid).order('created_at', { ascending: false })),
-  uploadPhoto: async (blob) => {
+  // Subida directa a Storage con el token de la sesión (evita bloqueos del cliente) + timeout y reintento.
+  uploadPhoto: async (blob, token) => {
     const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.jpg`
-    unwrap(await withRetry(() => supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false })))
-    return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+    let lastErr
+    for (let i = 0; i < 2; i++) {
+      const ctrl = new AbortController()
+      const t = setTimeout(() => ctrl.abort(), 30000)
+      try {
+        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
+          method: 'POST',
+          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
+          body: blob,
+          signal: ctrl.signal,
+        })
+        clearTimeout(t)
+        if (res.ok) return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`
+        lastErr = new Error(`Error al subir la foto (${res.status})`)
+        if (res.status < 500) break
+      } catch (e) {
+        clearTimeout(t)
+        lastErr = e.name === 'AbortError' ? new Error('La foto tardó demasiado en subir (conexión lenta).') : e
+      }
+    }
+    throw lastErr
   },
   // user_id y points los fija el servidor (trigger); el cliente no decide puntos.
-  create: async (row) => unwrap(await withRetry(() => supabase.from('findings').insert({ ...row, is_demo: false }).select().single())),
+  create: async (row) => unwrap(await timeout(withRetry(() => supabase.from('findings').insert({ ...row, is_demo: false }).select().single()), 25000, 'Guardar tardó demasiado (conexión lenta).')),
 }
 
 export const pointsApi = {
