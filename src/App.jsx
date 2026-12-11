@@ -111,7 +111,7 @@ export default function App() {
     setCaptureOpen(false)
     setHighlightId(f.id)
     await onChanged()
-    celebrate('¡Botín capturado!', f.points)
+    celebrate(f.is_confirmation ? 'Ya estaba en el mapa: lo confirmaste' : '¡Botín capturado!', f.points)
     go('explore')
     setTimeout(() => document.getElementById('mapa')?.scrollIntoView({ behavior: 'smooth' }), 300)
   }

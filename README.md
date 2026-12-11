@@ -11,7 +11,7 @@ Construido en **Supabase Builder Day Santiago** (hackathon de 80 minutos).
 ## Qué puedes hacer
 - **Explorar** (público): mapa de Santiago con los hallazgos de la comunidad, en vivo.
 - **Capturar**: foto (cámara del móvil), GPS o punto en el mapa, marca, formato, industria y notas. Si no tienes sesión, el borrador (con foto) se guarda y continúa tras registrarte.
-- **Ganar puntos**: 100 pts por hallazgo + 20 por cada dato opcional (foto, industria, notas). Calculados en el servidor.
+- **Ganar puntos**: 100 pts por hallazgo + 20 por cada dato opcional (foto, industria, notas). Calculados en el servidor. Si la misma marca y formato ya existe a ~50 m, cuenta como **confirmación** (+20 pts) en vez de hallazgo nuevo.
 - **Misiones**: Cazadores de publicidad urbana, Retail Undercover y Fast Food Intelligence; el progreso se calcula desde tus hallazgos reales.
 - **Treasure Room**: catálogo de recompensas. El **Radar de Publicidad Urbana** (1.000 pts) es un informe vivo con marcas, formatos, zonas y evidencias, separando datos reales de demo. El resto aparece como *Próximamente*.
 - **My Pirate**: alias, saldo, hallazgos, historial de puntos y tesoros desbloqueados, desde cualquier dispositivo.
