@@ -18,7 +18,7 @@ export default function TreasureView({ user, balance, rewards, unlocks, findings
       await rewardsApi.redeem(r.id)
       await onChanged()
       celebrate(`¡Desbloqueaste ${r.title}!`, -r.cost)
-      setOpen(r.id)
+      if (!r.download_url) setOpen(r.id)
     } catch (e) {
       setErr(friendlyError(e))
     } finally {
@@ -51,7 +51,9 @@ export default function TreasureView({ user, balance, rewards, unlocks, findings
                   {r.description && <p>{r.description}</p>}
                   <div className="reward-foot">
                     <b>{fmt(r.cost)} pts</b>
-                    {r.available && unlocked && <button className="btn btn-primary btn-small" onClick={() => setOpen(r.id)}>Abrir informe</button>}
+                    {r.available && unlocked && (r.download_url
+                      ? <a className="btn btn-primary btn-small" href={r.download_url} target="_blank" rel="noopener">Abrir y descargar</a>
+                      : <button className="btn btn-primary btn-small" onClick={() => setOpen(r.id)}>Abrir informe</button>)}
                     {r.available && !unlocked && (
                       <button className="btn btn-primary btn-small" disabled={busy === r.id || (user && missing > 0)} onClick={() => redeem(r)}>
                         {busy === r.id ? 'Canjeando…' : !user ? 'Entrar para canjear' : missing > 0 ? `Te faltan ${fmt(missing)}` : 'Canjear'}
