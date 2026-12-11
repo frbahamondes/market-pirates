@@ -34,6 +34,7 @@ export default function App() {
   const [unlocks, setUnlocks] = useState([])
   const [tx, setTx] = useState([])
   const [captureOpen, setCaptureOpen] = useState(false)
+  const [autoSave, setAutoSave] = useState(false)
   const [auth, setAuth] = useState(null) // { reason, then }
   const [highlightId, setHighlightId] = useState(null)
   const [celebration, setCelebration] = useState(null)
@@ -155,16 +156,17 @@ export default function App() {
         <CaptureSheet
           user={user}
           rules={rules}
-          onClose={() => setCaptureOpen(false)}
-          onSaved={onSaved}
-          onNeedAuth={() => { setCaptureOpen(false); requireAuth('Crea tu cuenta para guardar tu hallazgo y ganar puntos. Tu captura queda guardada.', 'capture') }}
+          onClose={() => { setCaptureOpen(false); setAutoSave(false) }}
+          onSaved={(f) => { setAutoSave(false); onSaved(f) }}
+          autoSave={autoSave}
+          onNeedAuth={() => { setCaptureOpen(false); requireAuth('Último paso: crea tu cuenta para guardar tu hallazgo y ganar puntos. Tu foto y datos quedan guardados y se publican apenas entres.', 'capture') }}
         />
       )}
       {auth && (
         <AuthSheet
           reason={auth.reason}
           onClose={() => setAuth(null)}
-          onDone={() => { const then = auth.then; setAuth(null); if (then === 'capture') setTimeout(() => setCaptureOpen(true), 300) }}
+          onDone={() => { const then = auth.then; setAuth(null); if (then === 'capture') { setAutoSave(true); setTimeout(() => setCaptureOpen(true), 300) } }}
         />
       )}
       {celebration && (

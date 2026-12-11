@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import MapView from './MapView.jsx'
 import { compressImage } from '../lib/image.js'
 import { findingsApi, friendlyError } from '../lib/api.js'
@@ -18,7 +18,7 @@ function loadDraft() {
 }
 async function dataUrlToBlob(u) { return (await fetch(u)).blob() }
 
-export default function CaptureSheet({ user, rules, onClose, onSaved, onNeedAuth }) {
+export default function CaptureSheet({ user, rules, onClose, onSaved, onNeedAuth, autoSave }) {
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState('')
   const [brand, setBrand] = useState('')
@@ -31,14 +31,27 @@ export default function CaptureSheet({ user, rules, onClose, onSaved, onNeedAuth
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [err, setErr] = useState('')
+  const [draftReady, setDraftReady] = useState(false)
+  const autoDone = useRef(false)
+  const formRef = useRef(null)
 
   useEffect(() => {
     const d = loadDraft()
     if (!d) return
     setBrand(d.brand || ''); setAdType(d.adType || ''); setIndustry(d.industry || ''); setNotes(d.notes || '')
     if (d.loc) { setLoc(d.loc); setSource(d.source || 'manual') }
-    if (d.photo) dataUrlToBlob(d.photo).then((b) => { setFile(b); setPreview(URL.createObjectURL(b)) })
+    if (d.photo) dataUrlToBlob(d.photo).then((b) => { setFile(b); setPreview(URL.createObjectURL(b)); setDraftReady(true) })
+    else setDraftReady(true)
   }, [])
+
+  // Tras crear cuenta, guarda automáticamente el borrador.
+  useEffect(() => {
+    if (autoSave && draftReady && user && !autoDone.current) {
+      autoDone.current = true
+      setStatus('Guardando tu hallazgo…')
+      setTimeout(() => formRef.current?.requestSubmit(), 50)
+    }
+  }, [autoSave, draftReady, user])
 
   const base = rules?.finding_base ?? 100
   const opt = rules?.optional_field ?? 20
@@ -117,11 +130,19 @@ export default function CaptureSheet({ user, rules, onClose, onSaved, onNeedAuth
 
   return (
     <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <form className="sheet" onSubmit={save}>
+      <form className="sheet" onSubmit={save} ref={formRef}>
         <div className="sheet-head">
           <h2>Capturar hallazgo</h2>
           <button type="button" className="x" onClick={onClose} disabled={busy} aria-label="Cerrar">×</button>
         </div>
+
+        {!user && (
+          <div className="steps-hint">
+            <b>Sin cuenta todavía</b>
+            <span>1. Llena tu hallazgo · 2. Crea tu cuenta en 30 seg · 3. Se guarda solo y ganas puntos. No pierdes nada.</span>
+            <button type="button" className="link" onClick={async () => { await saveDraft({ brand, adType, industry, notes, loc, source }, file); onNeedAuth() }}>Prefiero entrar primero →</button>
+          </div>
+        )}
 
         <label className={`photo ${preview ? 'has' : ''}`}>
           {preview ? <img src={preview} alt="Vista previa" /> : <span>📷 Tomar foto o subir imagen <small>+{opt} pts</small></span>}
@@ -167,7 +188,7 @@ export default function CaptureSheet({ user, rules, onClose, onSaved, onNeedAuth
         {err && <div className="alert">{err}</div>}
 
         <button className="btn btn-primary block" disabled={busy}>
-          {busy ? status || 'Guardando…' : user ? `Guardar hallazgo · +${points} pts` : `Entrar y guardar · +${points} pts`}
+          {busy ? status || 'Guardando…' : user ? `Guardar hallazgo · +${points} pts` : `Continuar: crear cuenta y guardar`}
         </button>
       </form>
     </div>
