@@ -251,3 +251,12 @@ button.loot { cursor: pointer; font: inherit; font-size: .82rem; }
 .steps-hint b { color: var(--lime); }
 .steps-hint .link { align-self: flex-start; padding: 4px 0 0; }
 .sheet.auth .muted { background: var(--ink-2); border-left: 3px solid var(--lime); padding: 10px 12px; border-radius: 8px; color: var(--ivory); margin: 0; }
+.coin-rain { position: fixed; inset: 0; z-index: 1300; pointer-events: none; overflow: hidden; }
+.coin { position: absolute; top: -50px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6b0 0 12%, #ffd23f 28%, #e0a400 62%, #a86f00 100%); box-shadow: inset 0 0 0 3px rgba(168,111,0,.55), 0 2px 6px rgba(0,0,0,.4); animation: coin-fall linear forwards; }
+.coin::after { content: ''; position: absolute; inset: 28%; border-radius: 50%; border: 2px solid rgba(168,111,0,.5); }
+@keyframes coin-fall {
+  0% { transform: translateY(0) rotateY(0) rotate(0); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(110vh) rotateY(calc(var(--spin) * 720deg)) rotate(calc(var(--spin) * 200deg)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .coin-rain { display: none; } }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase.js'
 import { useAuth } from './lib/useAuth.js'
 import { findingsApi, pointsApi, rewardsApi, missionsApi } from './lib/api.js'
+import CoinRain from './components/CoinRain.jsx'
 import CaptureSheet, { hasPendingDraft } from './components/CaptureSheet.jsx'
 import AuthSheet from './components/AuthSheet.jsx'
 import { CamIcon, Icons, fmt } from './components/ui.jsx'
@@ -178,6 +179,7 @@ export default function App() {
           onDone={() => { const then = auth.then; setAuth(null); if (then === 'capture') { setAutoSave(true); setTimeout(() => setCaptureOpen(true), 300) } }}
         />
       )}
+      {celebration && celebration.pts > 0 && <CoinRain />}
       {celebration && (
         <div className="celebrate" role="status">
           <img src="/brand/icon-white.webp" alt="" />
