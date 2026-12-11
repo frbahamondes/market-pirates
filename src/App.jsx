@@ -99,9 +99,9 @@ export default function App() {
     setVersion((v) => v + 1)
   }
 
-  const celebrate = (title, pts) => {
-    setCelebration({ title, pts })
-    setTimeout(() => setCelebration(null), 3200)
+  const celebrate = (title, pts, note) => {
+    setCelebration({ title, pts, note })
+    setTimeout(() => setCelebration(null), note ? 6000 : 3200)
   }
 
   const requireAuth = (reason, then) => setAuth({ reason, then })
@@ -111,7 +111,9 @@ export default function App() {
     setCaptureOpen(false)
     setHighlightId(f.id)
     await onChanged()
-    celebrate(f.is_confirmation ? 'Ya estaba en el mapa: lo confirmaste' : '¡Botín capturado!', f.points)
+    f.is_confirmation
+      ? celebrate('Confirmaste un hallazgo', f.points, `Este anuncio ya estaba en el mapa, por eso sumas +${f.points} por confirmarlo en vez de +100. Tip: mira alrededor, puede haber otros anuncios cerca que nadie ha capturado.`)
+      : celebrate('¡Botín capturado!', f.points)
     go('explore')
     setTimeout(() => document.getElementById('mapa')?.scrollIntoView({ behavior: 'smooth' }), 300)
   }
@@ -181,10 +183,11 @@ export default function App() {
       )}
       {celebration && celebration.pts > 0 && <CoinRain />}
       {celebration && (
-        <div className="celebrate" role="status">
+        <div className="celebrate" role="status" onClick={() => setCelebration(null)}>
           <img src="/brand/icon-white.webp" alt="" />
           <strong>{celebration.title}</strong>
           {celebration.pts !== undefined && <b className={celebration.pts < 0 ? 'neg' : ''}>{celebration.pts > 0 ? '+' : ''}{fmt(celebration.pts)} pts</b>}
+          {celebration.note && <p className="celebrate-note">{celebration.note}</p>}
         </div>
       )}
     </div>

@@ -260,3 +260,4 @@ button.loot { cursor: pointer; font: inherit; font-size: .82rem; }
   100% { transform: translateY(110vh) rotateY(calc(var(--spin) * 720deg)) rotate(calc(var(--spin) * 200deg)); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .coin-rain { display: none; } }
+.celebrate-note { max-width: 300px; margin: 4px 0 0; font-size: .9rem; line-height: 1.45; color: #d9d7cd; }
