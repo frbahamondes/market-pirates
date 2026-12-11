@@ -47,7 +47,7 @@ export default function ExploreView({ findings, loading, error, reload, highligh
         <div className="swipe">
           {findings.slice(0, 12).map((f) => (
             <button key={f.id} className="fcard" onClick={() => { setHighlightId(f.id); document.getElementById('mapa')?.scrollIntoView({ behavior: 'smooth' }) }}>
-              {f.image_url ? <img src={f.image_url} alt={f.brand} loading="lazy" /> : <div className="noimg">{f.brand.slice(0, 2).toUpperCase()}</div>}
+              {f.image_url ? <img src={f.image_url} alt={f.brand} loading="lazy" decoding="async" /> : <div className="noimg">{f.brand.slice(0, 2).toUpperCase()}</div>}
               <div className="fmeta">
                 <strong>{f.brand}</strong>
                 <span>{f.ad_type}</span>

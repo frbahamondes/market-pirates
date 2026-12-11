@@ -64,7 +64,7 @@ export default function MapView({ findings = [], onPick, picked, highlightId, cl
     findings.forEach((f) => {
       const hot = f.id === highlightId
       const m = L.marker([f.latitude, f.longitude], { icon: pinIcon(f.is_demo ? '#F4F2E9' : '#C5F442', hot) })
-      const img = f.image_url ? `<img src="${esc(f.image_url)}" alt="" loading="lazy"/>` : ''
+      const img = f.image_url ? `<img src="${esc(f.image_url)}" alt="" loading="lazy" decoding="async"/>` : ''
       m.bindPopup(
         `<div class="mp-pop">${img}<strong>${esc(f.brand)}</strong><span>${esc(f.ad_type)}${f.industry ? ' · ' + esc(f.industry) : ''}</span>${f.notes ? `<p>${esc(f.notes)}</p>` : ''}<em>+${f.points} pts${f.is_demo ? ' · demo' : ''}</em></div>`,
       )

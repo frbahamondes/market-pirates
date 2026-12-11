@@ -89,7 +89,7 @@ export default function PirateView({ user, profile, balance, unlocks, rewards, r
           <div className="swipe">
             {mine.map((f) => (
               <div key={f.id} className="fcard">
-                {f.image_url ? <img src={f.image_url} alt={f.brand} loading="lazy" /> : <div className="noimg">{f.brand.slice(0, 2).toUpperCase()}</div>}
+                {f.image_url ? <img src={f.image_url} alt={f.brand} loading="lazy" decoding="async" /> : <div className="noimg">{f.brand.slice(0, 2).toUpperCase()}</div>}
                 <div className="fmeta"><strong>{f.brand}</strong><span>{f.ad_type}</span><em>+{f.points} pts</em></div>
               </div>
             ))}

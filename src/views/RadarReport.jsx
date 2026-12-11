@@ -61,7 +61,7 @@ export default function RadarReport({ findings, onBack }) {
           <div className="card wide">
             <h3>Evidencias fotográficas</h3>
             {s.photos.length ? (
-              <div className="photo-grid">{s.photos.map((f) => <figure key={f.id}><img src={f.image_url} alt={f.brand} loading="lazy" /><figcaption>{f.brand} · {f.ad_type}</figcaption></figure>)}</div>
+              <div className="photo-grid">{s.photos.map((f) => <figure key={f.id}><img src={f.image_url} alt={f.brand} loading="lazy" decoding="async" /><figcaption>{f.brand} · {f.ad_type}</figcaption></figure>)}</div>
             ) : <p className="muted">Sin fotografías todavía.</p>}
           </div>
         </div>

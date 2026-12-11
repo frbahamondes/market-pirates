@@ -1,5 +1,5 @@
 // Comprime la imagen en el navegador (JPEG, máx 1280px) para conexiones lentas. Objetivo < 500 KB.
-export async function compressImage(file, maxSide = 1280, targetBytes = 480_000) {
+export async function compressImage(file, maxSide = 1024, targetBytes = 250_000) {
   const bitmap = await loadBitmap(file)
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
