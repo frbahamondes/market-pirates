@@ -261,3 +261,21 @@ button.loot { cursor: pointer; font: inherit; font-size: .82rem; }
 }
 @media (prefers-reduced-motion: reduce) { .coin-rain { display: none; } }
 .celebrate-note { max-width: 300px; margin: 4px 0 0; font-size: .9rem; line-height: 1.45; color: #d9d7cd; }
+.level-chip { display: inline-block; margin-top: 6px; background: var(--coral); color: var(--ink); font-weight: 800; font-size: .75rem; padding: 4px 10px; border-radius: 999px; }
+.level-bar { margin-top: 14px; }
+.level-bar small { color: var(--muted); font-size: .78rem; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
+.badge { background: var(--ink-2); border-radius: 16px; padding: 12px 8px; text-align: center; display: flex; flex-direction: column; gap: 3px; opacity: .35; filter: grayscale(1); }
+.badge.got { opacity: 1; filter: none; border: 1px solid var(--lime); }
+.badge span { font-size: 1.8rem; }
+.badge strong { font-size: .78rem; }
+.badge small { font-size: .66rem; color: var(--muted); }
+.ranking { list-style: none; padding: 0; margin: 0; }
+.ranking li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; }
+.ranking li:nth-child(odd) { background: var(--ink-2); }
+.ranking li.me { outline: 2px solid var(--lime); }
+.ranking .pos { font-family: var(--display); width: 26px; color: var(--lime); }
+.ranking li:nth-child(1) .pos { color: #ffd23f; }
+.ranking div { flex: 1; display: flex; flex-direction: column; }
+.ranking small { color: var(--muted); font-size: .74rem; }
+.ranking b { font-family: var(--display); font-weight: 400; color: var(--lime); }

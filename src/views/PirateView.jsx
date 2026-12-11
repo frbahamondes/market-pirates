@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { findingsApi, pointsApi } from '../lib/api.js'
 import { authApi } from '../lib/useAuth.js'
 import { Empty, fmt, fmtDate } from '../components/ui.jsx'
+import { levelFor, badgesFor } from '../lib/progress.js'
+import Leaderboard from '../components/Leaderboard.jsx'
 
 export default function PirateView({ user, profile, balance, unlocks, rewards, requireAuth, onCapture, go, version }) {
   const [mine, setMine] = useState([])
@@ -30,6 +32,8 @@ export default function PirateView({ user, profile, balance, unlocks, rewards, r
 
   const earned = tx.filter((t) => t.amount > 0).reduce((a, t) => a + t.amount, 0)
   const spent = -tx.filter((t) => t.amount < 0).reduce((a, t) => a + t.amount, 0)
+  const level = levelFor(earned)
+  const badges = badgesFor(mine)
   const unlocked = rewards.filter((r) => unlocks.some((u) => u.reward_id === r.id))
 
   return (
@@ -39,8 +43,13 @@ export default function PirateView({ user, profile, balance, unlocks, rewards, r
         <div>
           <p className="kicker">My Pirate</p>
           <h1>{profile?.alias || '…'}</h1>
+          <span className="level-chip">Nivel {level.n} · {level.name}</span>
         </div>
       </header>
+      <div className="level-bar">
+        <div className="progress"><i style={{ width: `${level.pct}%` }} /></div>
+        <small>{level.next ? `${fmt(level.next.min - earned)} pts para ${level.next.name}` : 'Nivel máximo alcanzado'}</small>
+      </div>
 
       <div className="balance-card">
         <span>Saldo disponible</span>
@@ -50,6 +59,22 @@ export default function PirateView({ user, profile, balance, unlocks, rewards, r
         </div>
         <button className="btn btn-dark btn-small" onClick={() => go('treasure')}>Ir al Treasure Room →</button>
       </div>
+
+      <section className="block">
+        <h2>Insignias</h2>
+        <div className="badges">
+          {badges.map((b) => (
+            <div key={b.id} className={`badge ${b.got ? 'got' : ''}`} title={b.desc}>
+              <span>{b.icon}</span><strong>{b.name}</strong><small>{b.desc}</small>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="block">
+        <h2>Ranking de piratas</h2>
+        <Leaderboard me={profile?.alias} version={version} />
+      </section>
 
       <section className="block">
         <h2>Tesoros desbloqueados</h2>

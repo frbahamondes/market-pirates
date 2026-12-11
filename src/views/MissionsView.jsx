@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { missionsApi, friendlyError } from '../lib/api.js'
 import { fmt } from '../components/ui.jsx'
+import Leaderboard from '../components/Leaderboard.jsx'
 
 export default function MissionsView({ user, missions, tx, requireAuth, onCapture, onChanged, celebrate, version }) {
   const [progress, setProgress] = useState({})
@@ -67,6 +68,10 @@ export default function MissionsView({ user, missions, tx, requireAuth, onCaptur
           <button className="btn btn-small" onClick={onCapture}>Capturar hallazgo</button>
         </article>
       </div>
+      <section className="block">
+        <h2>Ranking de piratas</h2>
+        <Leaderboard version={version} />
+      </section>
     </div>
   )
 }
